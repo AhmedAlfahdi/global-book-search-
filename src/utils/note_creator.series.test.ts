@@ -51,7 +51,7 @@ const render = (settings: BookSearchPluginSettings, book: Book) =>
 describe("series variables in a rendered note", () => {
   it("fills {{series}}, {{seriesNumber}} and a wikilinked {{seriesLink}}", async () => {
     const output = await render(makeSettings(), discworldBook());
-    expect(output).toContain("Series: \"[[Discworld]]\"");
+    expect(output).toContain('Series: "[[Discworld]]"');
     expect(output).toContain("Series name: Discworld");
     expect(output).toContain("Series number: 1");
   });

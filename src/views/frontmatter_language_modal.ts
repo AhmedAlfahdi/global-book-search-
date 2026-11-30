@@ -72,7 +72,7 @@ export class FrontmatterLanguageModal extends Modal {
       text:
         this.prompt.suggestion === "Latin"
           ? "Title / Author / Categories"
-          : `${this.prompt.suggestion} keys — see Settings → Frontmatter → Language`,
+          : `${this.prompt.suggestion} keys — see Settings → Notes → Frontmatter → Language`,
     });
 
     const buttons = contentEl.createDiv({ cls: "modal-button-container" });

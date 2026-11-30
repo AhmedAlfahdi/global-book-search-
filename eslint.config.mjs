@@ -8,7 +8,19 @@ import { defineConfig } from 'eslint/config';
 // dependencies are left out, and no rule is switched off.
 export default defineConfig([
     {
-        ignores: ['node_modules/', 'main.js', 'coverage/'],
+        ignores: [
+            'node_modules/',
+            'main.js',
+            'coverage/',
+            // Sibling plugin projects in this working copy; each has its own
+            // repository and config.
+            'obsidian-rtl/',
+            'rtl-support/',
+            'test_vault/',
+            'test_vault_rtl/',
+            // Node-only developer tooling, not plugin source.
+            'test/harness/',
+        ],
     },
     ...obsidianmd.configs.recommended,
     {

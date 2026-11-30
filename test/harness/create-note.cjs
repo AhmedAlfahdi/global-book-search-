@@ -155,6 +155,8 @@ const vault = {
   },
   createFolder: async () => {},
   cachedRead: async () => "",
+  getFiles: () => [...written.keys()].map((p) => new TFile(p)),
+  getAbstractFileByPath: (p) => (written.has(p) ? new TFile(p) : null),
 };
 const app = {
   vault,
@@ -192,6 +194,7 @@ const settings = {
   authorTagPrefix: "authors/",
   titleTagPrefix: "",
   enableTitleTag: false,
+  askFrontmatterLanguage: false,
 };
 
 // ── Run the real note-creation path ───────────────────────────────────────

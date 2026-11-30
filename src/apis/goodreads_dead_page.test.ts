@@ -2,16 +2,20 @@ import { GOODREADS_DEAD_BOOK_PAGE as mockDeadPage } from "../../test/fixtures/go
 
 // Every route returns the same HTTP-200 "Page not found" chrome page, which is
 // exactly what Goodreads serves for a dead or mistyped book id.
-jest.mock("@utils/http", () => ({
-  ...jest.requireActual("@utils/http"),
-  httpRequest: jest.fn(async () => ({
-    status: 200,
-    headers: { "content-type": "text/html" },
-    text: mockDeadPage,
-    json: undefined,
-    arrayBuffer: new ArrayBuffer(0),
-  })),
-}));
+jest.mock("@utils/http", () => {
+  const actual =
+    jest.requireActual<typeof import("@utils/http")>("@utils/http");
+  return {
+    ...actual,
+    httpRequest: jest.fn(async () => ({
+      status: 200,
+      headers: { "content-type": "text/html" },
+      text: mockDeadPage,
+      json: undefined,
+      arrayBuffer: new ArrayBuffer(0),
+    })),
+  };
+});
 
 import { GoodreadsApi } from "./goodreads_api";
 import type { Book } from "@models/book.model";

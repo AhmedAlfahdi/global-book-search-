@@ -39,7 +39,8 @@ describe("FRONTMATTER_TEMPLATES", () => {
       const parsed = parse(body(template)) as Record<string, unknown>;
       expect(Object.keys(parsed)).toEqual(keys(template));
       // Arabic adds its static `direction: rtl` line.
-      const expectedKeys = keys(english).length + (language === "Arabic" ? 1 : 0);
+      const expectedKeys =
+        keys(english).length + (language === "Arabic" ? 1 : 0);
       expect(new Set(keys(template)).size).toBe(expectedKeys);
       expect(parsed.isbn13 ?? parsed["isbn 13"]).toBe("{{isbn13}}");
     });

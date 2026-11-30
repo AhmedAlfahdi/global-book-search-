@@ -7,22 +7,25 @@
 </p>
 
 <p align="center">
-  <a href="https://community.obsidian.md/plugins/global-book-search"><img alt="Get it on Obsidian" src="assets/get-it-on-obsidian.svg"></a>
+  <a href="https://github.com/AhmedAlfahdi/global-book-search-/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/AhmedAlfahdi/global-book-search-/total?logo=obsidian&color=%23483699"></a>
+  <a href="https://github.com/AhmedAlfahdi/global-book-search-/blob/main/manifest.json"><img alt="Version" src="https://img.shields.io/github/manifest-json/v/AhmedAlfahdi/global-book-search-?logo=obsidian&color=%23483699"></a>
+  <a href="https://github.com/AhmedAlfahdi/global-book-search-"><img alt="Stars" src="https://img.shields.io/github/stars/AhmedAlfahdi/global-book-search-?style=flat&logo=obsidian&color=%23483699"></a>
+  <a href="https://github.com/AhmedAlfahdi/global-book-search-/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/AhmedAlfahdi/global-book-search-?logo=obsidian&color=%23483699"></a>
+  <a href="https://github.com/AhmedAlfahdi/global-book-search-/issues?q=is%3Aissue+is%3Aclosed"><img alt="Closed issues" src="https://img.shields.io/github/issues-closed/AhmedAlfahdi/global-book-search-?logo=obsidian&color=%23483699"></a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/DuckTapeKiller/global-book-search/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/DuckTapeKiller/global-book-search/total?logo=obsidian&color=%23483699"></a>
-  <a href="https://github.com/DuckTapeKiller/global-book-search/blob/main/manifest.json"><img alt="Version" src="https://img.shields.io/github/manifest-json/v/DuckTapeKiller/global-book-search?logo=obsidian&color=%23483699"></a>
-  <a href="https://github.com/DuckTapeKiller/global-book-search"><img alt="Stars" src="https://img.shields.io/github/stars/DuckTapeKiller/global-book-search?style=flat&logo=obsidian&color=%23483699"></a>
-  <a href="https://github.com/DuckTapeKiller/global-book-search/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/DuckTapeKiller/global-book-search?logo=obsidian&color=%23483699"></a>
-  <a href="https://github.com/DuckTapeKiller/global-book-search/issues?q=is%3Aissue+is%3Aclosed"><img alt="Closed issues" src="https://img.shields.io/github/issues-closed/DuckTapeKiller/global-book-search?logo=obsidian&color=%23483699"></a>
-</p>
+> **Personal fork.** This is [AhmedAlfahdi](https://github.com/AhmedAlfahdi)'s fork of [DuckTapeKiller/global-book-search](https://github.com/DuckTapeKiller/global-book-search), rebuilt on upstream **3.0.1** (Apple Books, national libraries, Todos tus libros, Wikidata, and the Properties settings page).
+>
+> It keeps the fork's additions: script-aware localized frontmatter, the fork's Arabic template, YAML-safe values, and author-first tags. See [Fork additions](#fork-additions).
+>
+> **Installing this fork:** [BRAT](https://github.com/TfTHacker/obsidian42-brat) → *Add beta plugin* → `AhmedAlfahdi/global-book-search-`, or unzip the release assets into `<vault>/.obsidian/plugins/global-book-search/`. The upstream plugin remains available in the community directory.
 
 Search one source or all of them at once, pick the book, and get a note with its title, authors, translator, publisher, pages, ISBNs, genres, description, series and cover, laid out by your own template. When sources disagree, you choose which one wins, field by field.
 
 ## Contents
 
 - [Highlights](#highlights)
+- [Fork additions](#fork-additions)
 - [Quick start](#quick-start)
 - [Sources](#sources)
 - [How a note is built](#how-a-note-is-built)
@@ -46,6 +49,55 @@ Search one source or all of them at once, pick the book, and get a note with its
 - **Covers saved in your vault**, or linked from the web if you prefer.
 - **Scan a barcode** with your camera, or **bulk import** a list of ISBNs.
 - **Your Calibre library**, searched or browsed by author, series and tag.
+
+## Fork additions
+
+This fork keeps four behaviours on top of upstream 3.0.1. Everything else — the sources, the Properties page, the settings pages, duplicate detection and edition handling — comes from upstream.
+
+### Script-aware frontmatter
+
+When a book's metadata is written in a non-Latin script, the plugin offers the matching localized template **for that note**:
+
+```
+Use a different frontmatter?
+"موسم الهجرة إلى الشمال" looks like it is written in Arabic.
+Your template uses "English" keys. The "Arabic" template writes them in
+Arabic, which may read better for this book.
+
+  [ Arabic for this note ]  [ Keep my template ]  [ Use Arabic for all books ]
+```
+
+Detected scripts and the template offered:
+
+| Script | Template |
+| --- | --- |
+| Arabic | Arabic |
+| Cyrillic | Russian |
+| Greek | Greek (when a Greek template exists) |
+| Hebrew | Hebrew (when a Hebrew template exists) |
+| Han | Simplified Chinese |
+| Japanese (kana) | Japanese |
+| Hangul | Korean |
+
+Nothing is asked for Latin-script books, or when your current template already matches the book's script. **For this note** leaves the saved template alone; **Use … for all books** also changes the default. Dismissing the prompt keeps your template. Turn it off with **Settings → Notes → Ask about frontmatter language**.
+
+### Arabic template
+
+The fork's Arabic template follows the field order used in practice and keeps the keys tools recognise in their conventional spelling: `isbn 10`, `isbn 13`, `Asin`, `Date read`, `Link`, `localCover`, `tags` and `Read`. Reader-facing keys stay Arabic. It also writes `direction: rtl` so the reading view and RTL-aware themes lay the note out right-to-left.
+
+### YAML-safe values and real lists
+
+- Multi-paragraph descriptions keep their paragraphs; values with a leading `-`, an embedded ` #`, a `: ` or a bare `[[wikilink]]` are quoted instead of breaking the whole frontmatter block.
+- Page counts and ISBNs stay **strings**, including localised keys such as `عدد الصفحات`.
+- `{{categories}}` and `{{tags}}` become YAML lists, one entry per line, whether the variable is quoted or not. Add `:raw` to a single field to keep the old flat comma-joined string.
+
+### Author tags first
+
+Every credited author gets a tag under `authors/` by default, so `tag:#authors/` lists every author and `tag:#authors/name` lists one author's books. Title tags are **off** by default — a title is unique to one book, so the tag can never be reused. Turn them back on with **Settings → Notes → Create title tag**.
+
+### Dead Goodreads pages
+
+Goodreads answers a request for a deleted book id with HTTP 200 and a "Page not found" page whose OpenGraph tags describe the site. The fork rejects that page, so the note keeps the search result instead of being overwritten with the Goodreads logo and marketing copy.
 
 ## Quick start
 
@@ -218,7 +270,9 @@ Searching a single source skips the merging: the note is built from that source 
 
 ## Templates
 
-The frontmatter comes from **Notes → Frontmatter**, which offers ready-made templates in 16 languages (Spanish, English, French, German, Italian, Portuguese, Dutch, Russian, Simplified Chinese, Japanese, Korean, Arabic, Hindi, Bengali, Indonesian and Urdu), or from your own **Template file**. Spanish is the default. **Content** sets the body of the note.
+The frontmatter comes from **Notes → Frontmatter**, which offers ready-made templates in 16 languages (Spanish, English, French, German, Italian, Portuguese, Dutch, Russian, Simplified Chinese, Japanese, Korean, Arabic, Hindi, Bengali, Indonesian and Urdu), or from your own **Template file**. **English is the default in this fork** (upstream starts from Spanish). **Content** sets the body of the note.
+
+The fork's Arabic template uses the field order and key spellings documented under [Fork additions](#fork-additions). The **Properties** page knows that order, so switching a value off and on again does not reorder the Arabic template.
 
 **Settings → Properties** lists every value a note can hold, grouped, with the sources that provide each one and what they need (a token or a login). A switch adds or removes the value's line, and the arrows of the **Order** list move any property up or down. The page edits the frontmatter template above, so the two always match: a value switched on is added where the built-in templates would put it, named in your template's language (or the one chosen in **Names of new properties**), and lines you wrote yourself stay as they are and move like the others. A value used inside a line of yours, such as `Full title: {{title}}: {{subtitle}}`, is shown as in use and changed in the template. When a **Template file** is set, new notes take their properties from that file, and the page says so.
 
@@ -278,12 +332,12 @@ Read: false
 | `{{contentWarnings}}` | The content warnings readers reported, separated by commas, most serious first: StoryGraph's, or Hardcover's when StoryGraph has none. |
 | `{{contentWarningsGraphic}}`, `{{contentWarningsModerate}}`, `{{contentWarningsMinor}}` | StoryGraph's warnings by how much of the book they take up. StoryGraph's readers can file a warning under more than one level; each goes under the level most of them chose, most reported first, and warnings reported by fewer than a tenth as many readers as the most reported one are left out. |
 | `{{isbn13}}`, `{{isbn10}}`, `{{asin}}` | Identifiers. |
-| `{{categories}}` | Genres and categories, separated by commas. |
+| `{{categories}}` | Genres and categories, written as a YAML list (one entry per line). |
 | `{{characters}}`, `{{places}}` | The book's characters, separated by commas, and its settings, separated by semicolons (Goodreads, LibraryThing; Hardcover's characters without spoilers). |
 | `{{series}}`, `{{seriesNumber}}`, `{{seriesLink}}` | The series, the book's position in it (`1`, `0.5`, `1-3`) and a `[[wikilink]]` to it. |
 | `{{localCoverImage}}`, `{{coverUrl}}` | The cover saved in your vault (a `[[wikilink]]` in Local mode, the address in Remote mode) and the cover's web address. |
 | `{{link}}` | The book's page at the source. |
-| `{{tags}}` | An author tag and a title tag, each with the prefix from **Notes → Tags**. |
+| `{{tags}}` | Author tags from **Notes → Tags**: one per credited author, `authors/` by default, plus a title tag only when **Create title tag** is on. |
 
 <details>
 <summary><strong>LibraryThing Common Knowledge variables</strong></summary>
@@ -329,8 +383,8 @@ Cover: "{{localCoverImage:raw:url}}"   →  Cover: "images/foo%20bar.png"
 
 > [!TIP]
 > - Quote values that can contain a colon, a quote mark or a `#`: titles, descriptions and links. `Title: "{{title}}"`.
-> - Leave `{{tags}}` unquoted on its own line, `tags: {{tags}}`, so it becomes a proper list.
-> - Wikilinks such as `{{seriesLink}}` and `{{localCoverImage}}` are quoted for you if you forget.
+> - `{{tags}}` and `{{categories}}` become proper YAML lists whether or not you quote them. Use `{{categories:raw}}` for a single flat comma-joined string.
+> - Wikilinks such as `{{seriesLink}}` and `{{localCoverImage}}`, multi-line values and bare `[[links]]` are quoted for you automatically.
 
 ### Dates, Templater and inline values
 
@@ -365,7 +419,7 @@ The ribbon's book icon opens a window with **Global search**, **Calibre** and **
 
 | Page | What you set there |
 | --- | --- |
-| **Notes** | Where notes go and how they are named, the frontmatter, template file and body, tags, series linking and covers. |
+| **Notes** | Where notes go and how they are named, the frontmatter and template file, the body, the script-aware language prompt, tags (including the title-tag switch), series linking and covers. |
 | **Properties** | Which values new notes record and in what order, with where each value comes from. |
 | **Sources** | The default source, language and search options, each source's key or login with a guide and a test button, the national library searched by title, and switches for the sources that need no setup. |
 | **Search & merging** | The duplicate warning, search history, and which source wins each field. |
@@ -417,12 +471,12 @@ The plugin runs on iOS and Android. A few things to know:
 
 ## Installation
 
-**From Obsidian:** open **Settings → Community plugins → Browse**, search for **Global Book Search**, install it and turn it on.
+**From Obsidian (upstream plugin):** open **Settings → Community plugins → Browse**, search for **Global Book Search**, install it and turn it on.
 
-**By hand:** download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/DuckTapeKiller/global-book-search/releases), put them in `<your vault>/.obsidian/plugins/global-book-search/`, then turn the plugin on under **Settings → Community plugins**.
+**This fork:** add `AhmedAlfahdi/global-book-search-` with [BRAT](https://github.com/TfTHacker/obsidian42-brat), or download `main.js`, `manifest.json` and `styles.css` from the [fork's latest release](https://github.com/AhmedAlfahdi/global-book-search-/releases), put them in `<your vault>/.obsidian/plugins/global-book-search/`, then turn the plugin on under **Settings → Community plugins**.
 
 ## Support and credits
 
-If Global Book Search is useful to you, you can support its development on [Ko-fi](https://ko-fi.com/ducktapekiller). Bug reports and ideas are welcome in the [issues](https://github.com/DuckTapeKiller/global-book-search/issues).
+If Global Book Search is useful to you, you can support upstream's development on [Ko-fi](https://ko-fi.com/ducktapekiller). Bug reports and ideas are welcome in the [upstream issues](https://github.com/DuckTapeKiller/global-book-search/issues); fork-specific issues belong in [this fork's issues](https://github.com/AhmedAlfahdi/global-book-search-/issues).
 
-Global Book Search is made and maintained by **DuckTapeKiller**. It builds on [obsidian-book-search-plugin](https://github.com/anpigon/obsidian-book-search-plugin) by anpigon. Released under the [MIT licence](LICENSE).
+Global Book Search is made and maintained by **DuckTapeKiller**. This fork is maintained by **AhmedAlfahdi**. It builds on [obsidian-book-search-plugin](https://github.com/anpigon/obsidian-book-search-plugin) by anpigon. Released under the [MIT licence](LICENSE).
