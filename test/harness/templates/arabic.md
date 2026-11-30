@@ -12,7 +12,7 @@ isbn 10: "{{isbn10}}"
 isbn 13: "{{isbn13}}"
 Asin: {{asin}}
 تاريخ النشر: {{publishDate}}
-تاريخ القراءة: 
+تاريخ القراءة:
 Link: {{link}}
 localCover: "{{localCoverImage}}"
 tags: {{tags}}

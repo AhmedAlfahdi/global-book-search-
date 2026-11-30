@@ -237,7 +237,7 @@ tags: {{tags}}
 isbn 10: "{{isbn10}}"
 isbn 13: "{{isbn13}}"
 Asin: {{asin}}
-Date read: 
+Date read:
 Link: {{link}}
 localCover: "{{localCoverImage}}"
 tags: {{tags}}
