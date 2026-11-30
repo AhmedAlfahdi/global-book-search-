@@ -228,20 +228,21 @@ tags: {{tags}}
 العنوان الأصلي: {{originalTitle}}
 المؤلف: {{author}}
 المترجم: {{translator}}
-المقدمة: ""
+مقدمة: ""
 الوصف: "{{description}}"
 عدد الصفحات: "{{totalPage}}"
 الناشر: {{publisher}}
+تاريخ النشر: {{publishDate}}
 التصنيفات: {{categories}}
 isbn 10: "{{isbn10}}"
 isbn 13: "{{isbn13}}"
 Asin: {{asin}}
-تاريخ النشر: {{publishDate}}
-تاريخ القراءة: 
-الغلاف: "{{localCoverImage}}"
-الرابط: {{link}}
+Date read: 
+Link: {{link}}
+localCover: "{{localCoverImage}}"
 tags: {{tags}}
-تمت القراءة: false
+Read: false
+direction: rtl
 ---`,
   Hindi: `---
 शीर्षक: {{title}}

@@ -1262,8 +1262,25 @@ export function addField(
   }
   const entry = describe([lineFor(field, name)]);
 
+  // Built-in templates usually follow FIELDS' order, but Arabic writes the
+  // publication date before the categories and the link before the cover. Use
+  // that order when the page adds a line back, so toggling a value does not
+  // silently reorder the template.
+  const order: string[] = FIELDS.map((candidate) => candidate.id);
+  if (language === "Arabic") {
+    const moveBefore = (moving: string, before: string) => {
+      const from = order.indexOf(moving);
+      if (from === -1) return;
+      order.splice(from, 1);
+      const to = order.indexOf(before);
+      order.splice(to === -1 ? order.length : to, 0, moving);
+    };
+    moveBefore("publishDate", "categories");
+    moveBefore("link", "localCoverImage");
+  }
+
   const rank = (fieldId?: string) =>
-    fieldId === undefined ? -1 : FIELDS.findIndex((f) => f.id === fieldId);
+    fieldId === undefined ? -1 : order.indexOf(fieldId);
   const own = rank(id);
   // After the value closest above it in FIELDS, wherever the user moved it.
   let at = -1;

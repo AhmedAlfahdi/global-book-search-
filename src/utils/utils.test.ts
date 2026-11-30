@@ -42,8 +42,10 @@ describe("util.js", () => {
     expect(utils.toStringFrontMatter({ Series: "Discworld" })).toBe(
       "Series: Discworld",
     );
+    // A plain scalar starting with `[` is a YAML flow sequence, so anything
+    // block-like is quoted.
     expect(utils.toStringFrontMatter({ Series: "[[A]] and [[B]]" })).toBe(
-      "Series: [[A]] and [[B]]",
+      'Series: "[[A]] and [[B]]"',
     );
   });
 

@@ -38,11 +38,35 @@ describe("FRONTMATTER_TEMPLATES", () => {
     it(`${language}: valid YAML with one property per line, no key twice`, () => {
       const parsed = parse(body(template)) as Record<string, unknown>;
       expect(Object.keys(parsed)).toEqual(keys(template));
-      expect(new Set(keys(template)).size).toBe(keys(english).length);
+      // Arabic adds its static `direction: rtl` line.
+      const expectedKeys = keys(english).length + (language === "Arabic" ? 1 : 0);
+      expect(new Set(keys(template)).size).toBe(expectedKeys);
       expect(parsed.isbn13 ?? parsed["isbn 13"]).toBe("{{isbn13}}");
     });
 
     it(`${language}: the same variables in the same order as English`, () => {
+      if (language === "Arabic") {
+        // Arabic follows the order used in practice: publication date before
+        // categories, and the link before the cover.
+        expect(variables(template)).toEqual([
+          "title",
+          "originalTitle",
+          "author",
+          "translator",
+          "description",
+          "totalPage",
+          "publisher",
+          "publishDate",
+          "categories",
+          "isbn10",
+          "isbn13",
+          "asin",
+          "link",
+          "localCoverImage",
+          "tags",
+        ]);
+        return;
+      }
       expect(variables(template)).toEqual(variables(english));
     });
   }

@@ -14,6 +14,136 @@ export function isISBN(str: string) {
   return /^(97(8|9))?\d{9}(\d|X)$/.test(str);
 }
 
+/**
+ * Escape a string for a YAML double-quoted scalar.
+ *
+ * Handles the four common escapes in one regex pass, then only pays for the
+ * rarer control characters when the string actually has one — descriptions can
+ * be several kilobytes.
+ */
+function escapeYamlDoubleQuoted(value: string): string {
+  return (
+    value
+      .replace(/[\\"\r\n\t]/g, (char) => {
+        if (char === "\\") return "\\\\";
+        if (char === '"') return '\\"';
+        if (char === "\t") return "\\t";
+        return "\\n";
+      })
+      // A raw C0 control (or DEL) anywhere makes the whole frontmatter
+      // unparseable; C1 controls are legal YAML and pass through untouched.
+      .replace(/\p{Cc}/gu, (char) =>
+        char === "\u007f" || char.charCodeAt(0) < 0x20
+          ? `\\x${char.charCodeAt(0).toString(16).padStart(2, "0")}`
+          : char,
+      )
+  );
+}
+
+/** Render a value as a YAML double-quoted scalar. */
+function quoteYaml(value: string): string {
+  return `"${escapeYamlDoubleQuoted(value)}"`;
+}
+
+/**
+ * Drop the outer quotes a value may already carry — either literal (`"176"`, as
+ * produced when a template variable is wrapped in quotes) or escaped (`\\"176\\"`).
+ * Without this, values that arrive pre-quoted end up double-quoted (`"\\"176\\""`).
+ */
+function stripOuterQuotes(value: string): string {
+  const text = value.trim();
+  if (text.length < 2) return text;
+  const isQuote = (char: string): boolean => char === '"' || char === "'";
+  // Walk in from each end over any run of backslashes, then require a real quote.
+  let start = 0;
+  while (start < text.length && text[start] === "\\") start++;
+  let end = text.length - 1;
+  while (end >= 0 && text[end] === "\\") end--;
+  if (start >= end) return text;
+  if (!isQuote(text[start]) || !isQuote(text[end])) return text;
+  return text.slice(start + 1, end);
+}
+
+// Characters that change a plain scalar's meaning when they lead it: indicators
+// (`- ? : , [ ] { } # & * ! | > ' " % @ \``), a `#`-prefixed comment, or a
+// document marker. A leading `-` is only an indicator when a space follows.
+const LEADING_YAML_INDICATOR = /^[-?:,[\]{}#&*!|>'"%@`]/;
+const DOC_MARKER = /^(---|\.\.\.)(\s|$)/;
+
+/**
+ * True when `value` can be written as a bare YAML scalar.
+ *
+ * Anything that would change meaning if written bare (newlines, a leading
+ * indicator like `- `, an embedded `#` comment, inner `: `, or leading/trailing
+ * spaces) must be quoted instead — otherwise Obsidian either mis-parses the
+ * property or fails to read the whole frontmatter block.
+ */
+function isSafeBareYaml(value: string): boolean {
+  if (!value) return false;
+  if (/[\r\n\t]/.test(value)) return false;
+  if (value !== value.trim()) return false;
+  if (/\s#/.test(value)) return false;
+  if (LEADING_YAML_INDICATOR.test(value)) return false;
+  if (DOC_MARKER.test(value)) return false;
+  if (/:\s/.test(value)) return false;
+  if (value.endsWith(":")) return false;
+  if (value.includes('"')) return false;
+  return true;
+}
+
+/**
+ * Frontmatter keys whose value must be written as a quoted string even when it
+ * looks numeric (page counts, ISBNs). Covers the key spellings used by every
+ * shipped template, so a localised key like the Arabic `عدد الصفحات` behaves the
+ * same as `Pages`.
+ */
+const QUOTED_NUMERIC_KEYS = new Set([
+  "isbn",
+  "isbn 10",
+  "isbn 13",
+  "isbn10",
+  "isbn13",
+  "asin",
+  "pages",
+  "page",
+  "total pages",
+  "total page",
+  "number of pages",
+  "páginas",
+  "paginas",
+  "total de páginas",
+  "pagine",
+  "pagine totali",
+  "seiten",
+  "gesamtseitenzahl",
+  "страниц",
+  "всего страниц",
+  "페이지",
+  "총 페이지 수",
+  "页",
+  "总页数",
+  "ページ",
+  "総ページ数",
+  "عدد الصفحات",
+  "الصفحات",
+]);
+
+/**
+ * Render a scalar for use as a value: bare when safe, quoted otherwise.
+ *
+ * Numeric-looking values are left alone here on purpose — a genuinely numeric
+ * property (a rating, a year) should stay a number. Fields that must remain
+ * strings are handled by `QUOTED_NUMERIC_KEYS` above.
+ */
+function yamlScalar(value: string): string {
+  return isSafeBareYaml(value) ? value : quoteYaml(value);
+}
+
+/** Render a scalar for use as a `- ` list item. */
+function yamlListItem(value: string): string {
+  return isSafeBareYaml(value) ? `- ${value}` : `- ${quoteYaml(value)}`;
+}
+
 /** Render an unknown scalar as a string, without ever producing "[object Object]". */
 function stringifyValue(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -166,6 +296,23 @@ export function replaceVariableSyntax(book: Book, text: string): string {
   );
 }
 
+/**
+ * Book fields that are conceptually *lists* but are transported as a single
+ * comma-separated string by the providers (e.g. `"Fantasy, Classics"`).
+ *
+ * Their template variables (`{{categories}}`) are expanded into a YAML list so
+ * each value becomes its own entry instead of one long comma-joined sentence.
+ */
+export const LIST_VALUE_KEYS = new Set(["categories", "tags"]);
+
+/** Split a `"a, b, c"` provider string into `["a", "b", "c"]`. */
+export function splitListValue(value: string): string[] {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+}
+
 export function camelToSnakeCase(str: string): string {
   return str.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 }
@@ -202,39 +349,24 @@ export function toStringFrontMatter(frontMatter: object): string {
       if (Array.isArray(newValue)) {
         if (newValue.length === 0) return "";
         const listValues = newValue
-          .map((v) => `- ${stringifyValue(v)}`)
+          .map((v) => yamlListItem(stripOuterQuotes(stringifyValue(v))))
           .join("\n");
         return `${key}:\n${listValues}\n`;
       }
 
-      let stringValue = stringifyValue(newValue).trim();
-      if (stringValue === "" || stringValue === '""') {
+      const stringValue = stripOuterQuotes(stringifyValue(newValue));
+      if (stringValue === "") {
         return `${key}: ""\n`;
       }
 
-      const isNumericStringKey =
-        key.toLowerCase().includes("isbn") ||
-        // An ASIN is often an ISBN-10 with a leading zero (0140445285).
-        key.toLowerCase().includes("asin") ||
-        key.toLowerCase().includes("páginas") ||
-        key.toLowerCase().includes("pages") ||
-        key.toLowerCase().includes("pagine") ||
-        key.toLowerCase().includes("pagina") ||
-        key.toLowerCase().includes("페이지") ||
-        key.toLowerCase().includes("页") ||
-        key.toLowerCase().includes("страниц") ||
-        key.toLowerCase().includes("seiten") ||
-        key.toLowerCase().includes("page");
-
-      if (isNumericStringKey) {
-        // Force quotes for numeric strings like ISBN and Pages to prevent Obsidian/YAML issues
-        stringValue = stringValue.replace(/^"|"$/g, "");
-        return `${key}: "${stringValue}"\n`;
+      // ISBN and page-count keys must stay quoted strings: a bare number would be
+      // typed as a Number property by Obsidian. Explicitly listed rather than
+      // suffix-matched so unrelated keys ("Pagecount", "ISBNote") are unaffected.
+      if (QUOTED_NUMERIC_KEYS.has(key.trim().toLowerCase())) {
+        return `${key}: ${quoteYaml(stringValue)}\n`;
       }
 
       if (isDescriptionKey) {
-        // Strip leading/trailing quotes if they exist to avoid double quoting
-        stringValue = stringValue.replace(/^"|"$/g, "");
         let isOpening = true;
         const hasDoubleQuotes = stringValue.includes('"');
 
@@ -281,29 +413,12 @@ export function toStringFrontMatter(frontMatter: object): string {
             return char;
           },
         );
-        return `${key}: "${escapedValue}"\n`;
+        // Always double-quote: descriptions routinely span several paragraphs,
+        // and a raw newline inside a quoted scalar makes the YAML unparseable.
+        return `${key}: ${quoteYaml(escapedValue)}\n`;
       }
 
-      if (/\r|\n/.test(stringValue)) {
-        if (stringValue.trim().startsWith("- ")) {
-          return `${key}:\n  ${stringValue.trim()}\n`;
-        }
-        return "";
-      }
-
-      if (/:\s/.test(stringValue) || /"/.test(stringValue)) {
-        // Standard YAML escaping for other fields, but strip outer quotes if present
-        const cleanValue = stringValue.replace(/^"|"$/g, "");
-        const escapedValue = cleanValue.replace(/"/g, '\\"');
-        return `${key}: "${escapedValue}"\n`;
-      }
-
-      // A bare [[wikilink]] (for example {{seriesLink}}) is read as a nested
-      // list, which Obsidian rejects as a property value, so quote it.
-      if (/^\[\[[^\]]*\]\]$/.test(stringValue)) {
-        return `${key}: "${stringValue}"\n`;
-      }
-      return `${key}: ${stringValue}\n`;
+      return `${key}: ${yamlScalar(stringValue)}\n`;
     })
     .join("")
     .trim();
@@ -367,32 +482,57 @@ function replacer(str: string, reg: RegExp, replaceValue: string) {
   });
 }
 
+/** Turn a name into a tag-safe segment: lowercase, spaces to `_`, drop punctuation. */
+function tagSegment(str: string): string {
+  return str
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, "_")
+    .replace(/[^\p{L}\p{N}_]/gu, "");
+}
+
+/**
+ * Build a book's tags.
+ *
+ * Author tags are the useful half: they are stable, they deduplicate across a
+ * shelf, and with a prefix (`authors/`) they give one browsable node per author
+ * — `tag:#authors/` lists everybody, `tag:#authors/ursula_k_le_guin` lists that
+ * author's books. Every credited author gets one, so multi-author books are
+ * findable under each of them.
+ *
+ * Title tags are off by default: they are a slugified copy of the `Title`
+ * property, and because one book has one title they can never be reused. Enable
+ * `enableTitleTag` to get the upstream behaviour back.
+ */
 export function createBookTags(
   book: Book,
   authorPrefix?: string,
   titlePrefix?: string,
+  enableTitleTag = true,
 ): string[] {
-  const sanitize = (str: string) => {
-    return str
-      .toLowerCase()
-      .trim()
-      .replace(/\s+/g, "_")
-      .replace(/[^\p{L}\p{N}_]/gu, "");
-  };
-
   const tags: string[] = [];
+  const prefix = authorPrefix || "";
 
-  // 1. Author tag (primary)
-  const authorName =
-    book.author ||
-    (book.authors && book.authors.length > 0 ? book.authors[0] : "");
-  if (authorName) {
-    tags.push((authorPrefix || "") + sanitize(authorName));
+  // 1. Author tags — one per credited author, primary author first.
+  const authorNames = (book.authors || []).filter((a) => a && a.trim());
+  const orderedAuthors = book.author
+    ? [book.author, ...authorNames.filter((a) => a !== book.author)]
+    : authorNames;
+
+  const seen = new Set<string>();
+  for (const name of orderedAuthors) {
+    const segment = tagSegment(name);
+    if (!segment) continue;
+    const tag = prefix + segment;
+    if (seen.has(tag)) continue;
+    seen.add(tag);
+    tags.push(tag);
   }
 
-  // 2. Title tag
-  if (book.title) {
-    tags.push((titlePrefix || "") + sanitize(book.title));
+  // 2. Title tag (opt-in)
+  if (enableTitleTag && book.title) {
+    const segment = tagSegment(book.title);
+    if (segment) tags.push((titlePrefix || "") + segment);
   }
 
   return tags.filter((t) => t.length > 0);

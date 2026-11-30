@@ -51,9 +51,9 @@ const render = (settings: BookSearchPluginSettings, book: Book) =>
 describe("series variables in a rendered note", () => {
   it("fills {{series}}, {{seriesNumber}} and a wikilinked {{seriesLink}}", async () => {
     const output = await render(makeSettings(), discworldBook());
-    expect(output).toContain('Series: "[[Discworld]]"');
-    expect(output).toContain('Series name: "Discworld"');
-    expect(output).toContain('Series number: "1"');
+    expect(output).toContain("Series: \"[[Discworld]]\"");
+    expect(output).toContain("Series name: Discworld");
+    expect(output).toContain("Series number: 1");
   });
 
   it("drops only the wikilink when series linking is disabled", async () => {
@@ -62,8 +62,8 @@ describe("series variables in a rendered note", () => {
       discworldBook(),
     );
     expect(output).toContain('Series: ""');
-    expect(output).toContain('Series name: "Discworld"');
-    expect(output).toContain('Series number: "1"');
+    expect(output).toContain("Series name: Discworld");
+    expect(output).toContain("Series number: 1");
   });
 
   it("leaves the series properties empty for a book without a series", async () => {
@@ -79,7 +79,7 @@ describe("series variables in a rendered note", () => {
   it("renders a numeric series number such as Calibre's", async () => {
     const book = { ...discworldBook(), seriesNumber: 2.5 };
     const output = await render(makeSettings(), book);
-    expect(output).toContain('Series number: "2.5"');
+    expect(output).toContain("Series number: 2.5");
   });
 
   it("quotes a bare {{seriesLink}} so the property stays valid YAML", async () => {

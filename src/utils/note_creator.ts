@@ -23,7 +23,31 @@ import {
   toStringFrontMatter,
   parseFrontMatter,
   createBookTags,
+  splitListValue,
+  LIST_VALUE_KEYS,
 } from "@utils/utils";
+
+/**
+ * Read a list-shaped book field (e.g. `categories`) as a list.
+ *
+ * Array values are always accepted. Comma-separated strings are only split when
+ * `commaSeparated` is set, so a single-sentence `description` is never mistaken
+ * for a list. Returns `undefined` when the field is empty or a plain scalar, so
+ * callers fall back to normal variable substitution.
+ */
+function listValueForBookField(
+  book: Book,
+  fieldName: string,
+  { commaSeparated = true }: { commaSeparated?: boolean } = {},
+): string[] | undefined {
+  const raw = (book as unknown as Record<string, unknown>)[fieldName];
+  const items = Array.isArray(raw)
+    ? raw.map((item) => String(item ?? "").trim()).filter(Boolean)
+    : commaSeparated && typeof raw === "string"
+      ? splitListValue(raw)
+      : [];
+  return items.length > 0 ? items : undefined;
+}
 
 /** `"text"` as written in a template becomes `text`; anything else is unchanged. */
 export function unquoteYamlScalar(value: unknown): unknown {
@@ -120,8 +144,18 @@ export class BookNoteCreator {
     private readonly encodeImage: ImageEncoder = canvasImageEncoder,
   ) {}
 
-  async create(book: Book): Promise<TFile> {
-    const renderedContents = await this.getRenderedContents(book);
+  /**
+   * Create a note.
+   *
+   * `frontmatterOverride` replaces the saved template for this note only, which
+   * is how a script-aware template can be applied to a single book without
+   * changing the user's settings.
+   */
+  async create(book: Book, frontmatterOverride?: string): Promise<TFile> {
+    const renderedContents = await this.getRenderedContents(
+      book,
+      frontmatterOverride,
+    );
     const fileName = makeFileName(book, this.settings.fileNameFormat);
 
     if (this.settings.folder) {
@@ -161,8 +195,14 @@ export class BookNoteCreator {
     }
   }
 
-  async getRenderedContents(book: Book): Promise<string> {
-    const resolvedFrontmatter = await this.getResolvedFrontmatter(book);
+  async getRenderedContents(
+    book: Book,
+    frontmatterOverride?: string,
+  ): Promise<string> {
+    const resolvedFrontmatter = await this.getResolvedFrontmatter(
+      book,
+      frontmatterOverride,
+    );
     const cleanFrontmatter = toStringFrontMatter(resolvedFrontmatter);
 
     let content = this.settings.content;
@@ -245,12 +285,16 @@ export class BookNoteCreator {
     return this.settings.frontmatter;
   }
 
-  async getResolvedFrontmatter(book: Book): Promise<Record<string, unknown>> {
+  async getResolvedFrontmatter(
+    book: Book,
+    frontmatterOverride?: string,
+  ): Promise<Record<string, unknown>> {
     // Generate tags automatically
     book.tags = createBookTags(
       book,
       this.settings.authorTagPrefix,
       this.settings.titleTagPrefix,
+      this.settings.enableTitleTag !== false,
     );
 
     // {{series}} and {{seriesNumber}} come from the provider; {{seriesLink}}
@@ -279,7 +323,10 @@ export class BookNoteCreator {
       book.localCoverImage = localCoverImage || coverImageUrl;
     }
 
-    let frontmatter = await this.frontmatterTemplate();
+    let frontmatter =
+      frontmatterOverride !== undefined
+        ? frontmatterOverride
+        : await this.frontmatterTemplate();
 
     // Same security rule as note content: evaluate inline scripts only on the
     // template frontmatter text, never on substituted metadata values.
@@ -303,18 +350,26 @@ export class BookNoteCreator {
     const resolvedFrontmatter: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(formattedFrontmatter)) {
       if (typeof value === "string") {
-        // A value that is exactly one array variable (e.g. "{{tags}}", unquoted)
-        // must keep its array shape so it serialises as a YAML block sequence
-        // instead of being flattened into an invalid inline string.
-        const single = value.trim().match(/^{{(\w+)}}$/);
-        const bookField = single
-          ? (book as unknown as Record<string, unknown>)[single[1]]
-          : undefined;
-        if (Array.isArray(bookField)) {
-          resolvedFrontmatter[key] = bookField;
-        } else {
-          resolvedFrontmatter[key] = replaceVariableSyntax(book, value);
+        // A value that is exactly one variable (`{{tags}}`, `"{{categories}}"`,
+        // quotes are stripped while parsing) must keep its list shape so it
+        // serialises as a YAML block sequence (dash-separated entries) instead of
+        // one flat comma-joined sentence. List-shaped keys are converted from the
+        // providers' `"a, b, c"` strings into a real list; other fields keep the
+        // previous behaviour (array-valued fields stay arrays, scalars stay flat).
+        const trimmed = value.trim();
+        const variable = trimmed.match(/^(['"]?){{\s*(\w+)\s*}}\1$/);
+        if (variable) {
+          const fieldName = variable[2];
+          const listValue = LIST_VALUE_KEYS.has(fieldName.toLowerCase())
+            ? listValueForBookField(book, fieldName)
+            : listValueForBookField(book, fieldName, { commaSeparated: false });
+          if (listValue) {
+            resolvedFrontmatter[key] = listValue;
+            continue;
+          }
         }
+
+        resolvedFrontmatter[key] = replaceVariableSyntax(book, value);
       } else if (Array.isArray(value)) {
         resolvedFrontmatter[key] = (value as unknown[]).map((v) =>
           typeof v === "string" ? replaceVariableSyntax(book, v) : v,

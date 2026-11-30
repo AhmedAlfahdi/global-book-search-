@@ -92,6 +92,11 @@ export interface BookSearchPluginSettings {
   showIndividualServiceButtons: boolean; // Show all providers in selection modal
   authorTagPrefix: string;
   titleTagPrefix: string;
+  // Title tags are off by default: a title is unique per book, so the tag can
+  // never be reused. Author tags are the ones that group a shelf.
+  enableTitleTag: boolean;
+  // Offer the localized template when a book is written in another script.
+  askFrontmatterLanguage: boolean;
 
   // Diagnostics / networking
   diagnosticsEnabled: boolean;
@@ -131,7 +136,7 @@ export { FRONTMATTER_TEMPLATES };
 export const DEFAULT_SETTINGS: BookSearchPluginSettings = {
   folder: "",
   fileNameFormat: "{{title}} - {{author}}",
-  frontmatter: FRONTMATTER_TEMPLATES.Spanish,
+  frontmatter: FRONTMATTER_TEMPLATES.English,
   content: "",
   useDefaultFrontmatter: false,
   defaultFrontmatterKeyType: DefaultFrontmatterKeyType.camelCase,
@@ -158,8 +163,10 @@ export const DEFAULT_SETTINGS: BookSearchPluginSettings = {
   enableSeriesLinking: true,
   showTemplatePreview: false,
   showIndividualServiceButtons: false,
-  authorTagPrefix: "",
+  authorTagPrefix: "authors/",
   titleTagPrefix: "",
+  enableTitleTag: false,
+  askFrontmatterLanguage: true,
 
   // Diagnostics / networking
   diagnosticsEnabled: false,
@@ -652,6 +659,12 @@ export class BookSearchSettingTab extends PluginSettingTab {
         rows: [
           this.frontmatterRow(),
           this.templateFileRow(),
+          this.toggleRow(
+            "Ask about frontmatter language",
+            "When a book's metadata is written in a non-Latin script, offer the matching localized frontmatter for that note. Dismissing the prompt keeps the saved template.",
+            "askFrontmatterLanguage",
+            ["Frontmatter language", "Script"],
+          ),
           this.contentRow(),
           this.toggleRow(
             "Enable series linking",
@@ -667,14 +680,20 @@ export class BookSearchSettingTab extends PluginSettingTab {
         rows: [
           this.textRow(
             "Author tag prefix",
-            "Add a prefix to the author tag (e.g., 'escritores/').",
-            "Example: escritores/",
+            "Prefix for author tags. Every credited author gets one, so a book with several authors is findable under each. With 'authors/' you can filter by 'tag:#authors/' for all authors, or 'tag:#authors/name' for one.",
+            "Example: authors/",
             "authorTagPrefix",
+          ),
+          this.toggleRow(
+            "Create title tag",
+            "Also tag each note with its title. Off by default: a title is unique to one book, so the tag is never reused — use the Title property to find a book instead.",
+            "enableTitleTag",
+            ["Title tag"],
           ),
           this.textRow(
             "Title tag prefix",
-            "Add a prefix to the book title tag (e.g., 'libros/').",
-            "Example: libros/",
+            "Prefix for the title tag, used only when 'Create title tag' is on (e.g., 'books/').",
+            "Example: books/",
             "titleTagPrefix",
           ),
         ],

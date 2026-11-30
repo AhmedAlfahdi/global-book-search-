@@ -42,30 +42,63 @@ describe("reading a template", () => {
   });
 
   it("knows every line of every built-in template", () => {
+    // The order each template writes its values in. Arabic deliberately differs:
+    // it follows the order used in practice and adds `direction: rtl`.
+    const standardOrder = [
+      "title",
+      "originalTitle",
+      "author",
+      "translator",
+      "prologue",
+      "description",
+      "totalPage",
+      "publisher",
+      "categories",
+      "isbn10",
+      "isbn13",
+      "asin",
+      "publishDate",
+      "dateRead",
+      "localCoverImage",
+      "link",
+      "tags",
+      "read",
+    ];
+    const arabicOrder = [
+      "title",
+      "originalTitle",
+      "author",
+      "translator",
+      "prologue",
+      "description",
+      "totalPage",
+      "publisher",
+      "publishDate",
+      "categories",
+      "isbn10",
+      "isbn13",
+      "asin",
+      "dateRead",
+      "link",
+      "localCoverImage",
+      "tags",
+      "read",
+    ];
+
     for (const language of TEMPLATE_LANGUAGES) {
       const { entries } = parseTemplate(FRONTMATTER_TEMPLATES[language]);
-      expect(entries).toHaveLength(18);
-      expect(entries.filter((entry) => !entry.fieldId)).toEqual([]);
-      expect(entries.map((entry) => entry.fieldId)).toEqual([
-        "title",
-        "originalTitle",
-        "author",
-        "translator",
-        "prologue",
-        "description",
-        "totalPage",
-        "publisher",
-        "categories",
-        "isbn10",
-        "isbn13",
-        "asin",
-        "publishDate",
-        "dateRead",
-        "localCoverImage",
-        "link",
-        "tags",
-        "read",
-      ]);
+      const expected = language === "Arabic" ? arabicOrder : standardOrder;
+      const known = entries
+        .map((entry) => entry.fieldId)
+        .filter((id): id is string => !!id);
+      const staticLines = entries.filter((entry) => !entry.fieldId);
+
+      expect(known).toEqual(expected);
+      if (language === "Arabic") {
+        expect(staticLines.map((entry) => entry.key)).toEqual(["direction"]);
+      } else {
+        expect(staticLines).toEqual([]);
+      }
     }
   });
 
@@ -126,7 +159,7 @@ describe("property names", () => {
   it("uses the built-in templates' own names", () => {
     expect(propertyName("title", "Spanish")).toBe("Título");
     expect(propertyName("read", "Spanish")).toBe("Leído");
-    expect(propertyName("dateRead", "Arabic")).toBe("تاريخ القراءة");
+    expect(propertyName("dateRead", "Arabic")).toBe("Date read");
     expect(propertyName("firstWords", "Spanish")).toBe("Primeras palabras");
     expect(propertyName("contentWarningsMinor", "English")).toBe(
       "Content warnings (minor)",
@@ -140,9 +173,11 @@ describe("switching a value on and off", () => {
       const template = FRONTMATTER_TEMPLATES[language];
       for (const entry of parseTemplate(template).entries) {
         const id = entry.fieldId ?? "";
+        // Arabic's `direction: rtl` is a static line the page does not manage.
+        if (!id) continue;
         const off = removeField(template, id);
         expect(fieldState(parseTemplate(off), id)).toBe("off");
-        expect(keys(off)).toHaveLength(17);
+        expect(keys(off)).toHaveLength(language === "Arabic" ? 18 : 17);
         const on = addField(off, id, language);
         expect(loosely(on)).toBe(loosely(template));
       }
